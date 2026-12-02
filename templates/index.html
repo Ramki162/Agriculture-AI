@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terra AI - Smart Agriculture</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        
+        body { 
+            background-size: cover; background-position: center; background-attachment: fixed; 
+            color: #fff; min-height: 100vh; transition: background 0.5s ease;
+        }
+        
+        /* Glassmorphism Containers */
+        .container { 
+            display: none; padding: 100px 5% 50px; animation: fadeIn 0.5s; 
+            background: rgba(0, 0, 0, 0.6); min-height: 100vh; backdrop-filter: blur(5px);
+        }
+        .active { display: block; }
+
+        /* Loader with Video */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #ffffff; z-index: 9999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; transition: 0.5s;
+        }
+        /* Removes white background from your video */
+        #loader video { width: 400px; height: 400px; object-fit: cover; mix-blend-mode: multiply; }
+        #loader p { color: #2d6a4f; font-weight: 600; font-size: 1.2rem; }
+
+        /* Location Badge */
+        #location-bar {
+            position: fixed; top: 20px; left: 20px; background: rgba(0, 255, 136, 0.2);
+            padding: 10px 20px; border-radius: 30px; border: 1px solid #00ff88;
+            backdrop-filter: blur(10px); z-index: 1000; font-size: 14px;
+        }
+
+        /* Home Grid */
+        .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 25px; margin-top: 40px; }
+        .card { 
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255,255,255,0.2); 
+            border-radius: 20px; padding: 30px; text-align: center; cursor: pointer; transition: 0.3s; 
+        }
+        .card:hover { transform: translateY(-10px); background: rgba(0, 255, 136, 0.3); }
+
+        /* Split Layouts (Disease, Market) */
+        .split-layout { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+        .box { flex: 1; background: rgba(0,0,0,0.5); padding: 25px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); min-width: 300px; }
+        
+        /* Inputs & Buttons */
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: none; outline: none; background: rgba(255,255,255,0.9); }
+        button { padding: 12px 25px; background: #00ff88; color: #000; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; transition: 0.3s; margin-top: 10px; width: 100%;}
+        button:hover { background: #fff; }
+        .btn-small { width: auto; padding: 8px 15px; background: #fff; margin-bottom: 20px; }
+
+        /* Camera Feed */
+        #video-feed { width: 100%; border-radius: 10px; display: none; margin-top: 10px; }
+        #canvas { display: none; }
+
+        h2 { color: #00ff88; border-bottom: 2px solid #00ff88; padding-bottom: 10px; margin-bottom: 20px; }
+        h3 { color: #ffd700; margin-top: 15px; }
+        a { color: #00ff88; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <video src="/static/Plant Growth.mp4" autoplay loop muted playsinline></video>
+        <p id="loader-text">தரவுகளைச் சேகரிக்கிறது...</p>
+    </div>
+
+    <div id="location-bar">📍 Location: Fetching...</div>
+
+    <div id="home" class="container active">
+        <h1 style="text-align: center; font-size: 3.5rem;">Operation D <span style="color:#00ff88;">AI</span></h1>
+        <p style="text-align: center; color: #ccc;">Advanced Real-time Agri Engine</p>
+        <div class="home-grid">
+            <div class="card" onclick="nav('env')"><h3>🌤️ Live Environment</h3><p>Time-series weather data</p></div>
+            <div class="card" onclick="nav('disease')"><h3>📸 Disease Scanner</h3><p>Camera & AI Diagnosis</p></div>
+            <div class="card" onclick="nav('soil')"><h3>🧪 Soil Test</h3><p>Real-time fertilizer plans</p></div>
+            <div class="card" onclick="nav('crop')"><h3>🌱 Crop Recommender</h3><p>Profit-based suggestions</p></div>
+            <div class="card" onclick="nav('market')"><h3>📈 Market Trends</h3><p>Vegetable & Crop future prices</p></div>
+        </div>
+    </div>
+
+    <div id="env" class="container">
+        <button class="btn-small" onclick="nav('home')">⬅ Back</button>
+        <h2>🌤️ Live Environment & Time-Series</h2>
+        <div class="split-layout">
+            <div class="box" id="current-weather">Loading live data...</div>
+            <div class="box"><canvas id="weatherChart"></canvas></div>
+        </div>
+    </div>
+
+    <div id="disease" class="container">
+        <button class="btn-small" onclick="nav('home')">⬅ Back</button>
+        <h2>📸 AI Disease Scanner</h2>
+        <div class="split-layout">
+            <div class="box">
+                <button onclick="startCamera()">📷 Open Camera</button>
+                <video id="video-feed" autoplay playsinline></video>
+                <button id="capture-btn" style="display:none;" onclick="captureImage()">📸 Capture & Analyze</button>
+                <canvas id="canvas"></canvas>
+                
+                <p style="text-align: center; margin: 15px 0;">(OR)</p>
+                <input type="file" id="plant-upload" accept="image/*" onchange="uploadImage(event)">
+                
+                <div id="disease-report" style="margin-top: 20px;"></div>
+            </div>
+            <div class="box" id="disease-solutions">
+                <h3>Solutions (தீர்வு)</h3>
+                <p style="color:#aaa;">புகைப்படத்தை எடுத்ததும் தீர்வுகள் இங்கே தோன்றும்.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="soil" class="container">
+        <button class="btn-small" onclick="nav('home')">⬅ Back</button>
+        <h2>🧪 Soil Test AI</h2>
+        <div class="split-layout">
+            <div class="box">
+                <input type="text" id="soil-details" placeholder="மண் பரிசோதனை அறிக்கை (எ.கா: N:20, P:10, pH:6.5)">
+                <input type="file" id="soil-upload" accept="image/*">
+                <button onclick="analyzeData('soil')">Analyze Soil Details</button>
+            </div>
+            <div class="box" id="soil-report">AI Report will appear here.</div>
+        </div>
+    </div>
+
+    <div id="crop" class="container">
+        <button class="btn-small" onclick="nav('home')">⬅ Back</button>
+        <h2>🌱 Crop Recommender</h2>
+        <div class="box">
+            <button onclick="analyzeData('crop')">Get Real-time Profit Recommendations</button>
+            <div id="crop-report" style="margin-top:20px;"></div>
+        </div>
+    </div>
+
+    <div id="market" class="container">
+        <button class="btn-small" onclick="nav('home')">⬅ Back</button>
+        <h2>📈 AI Market Trends</h2>
+        <div class="split-layout">
+            <div class="box">
+                <h3>🍅 Vegetables</h3>
+                <input type="text" id="veg-market" placeholder="Market Name (e.g., Koyambedu)">
+                <button onclick="analyzeData('market', 'veg')">Predict Veg Prices</button>
+                <div id="veg-report" style="margin-top:20px;"></div>
+            </div>
+            <div class="box">
+                <h3>🌾 Crops / Grains</h3>
+                <input type="text" id="crop-market" placeholder="Market Name (e.g., Erode)">
+                <button onclick="analyzeData('market', 'grain')">Predict Crop Prices</button>
+                <div id="market-report" style="margin-top:20px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentLat = null, currentLon = null;
+        let weatherChartObj = null;
+        let base64Image = null;
+
+        // Background Images for each page
+        const backgrounds = {
+            'home': 'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?q=80&w=1920',
+            'env': 'https://images.unsplash.com/photo-1561470508-fd4df1ed90b2?q=80&w=1920',
+            'disease': 'https://images.unsplash.com/photo-1530836369250-ef71a3a5e48c?q=80&w=1920',
+            'soil': 'https://images.unsplash.com/photo-1464226184884-fa280b87c399?q=80&w=1920',
+            'crop': 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1920',
+            'market': 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1920'
+        };
+
+        // 1. Initial Load & Geolocation
+        window.onload = () => {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    currentLat = pos.coords.latitude; currentLon = pos.coords.longitude;
+                    document.getElementById('location-bar').innerText = `📍 Lat: ${currentLat.toFixed(2)}, Lon: ${currentLon.toFixed(2)}`;
+                    setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 2500);
+                }, err => {
+                    document.getElementById('location-bar').innerText = `📍 Location Access Denied`;
+                    setTimeout(() => { document.getElementById('loader').style.display = 'none'; }, 2500);
+                });
+            }
+        };
+
+        // 2. Navigation & Backgrounds
+        function nav(pageId) {
+            document.querySelectorAll('.container').forEach(el => el.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            document.body.style.backgroundImage = `url('${backgrounds[pageId]}')`;
+            if(pageId === 'env') loadEnvironment();
+        }
+
+        // 3. Live Environment & Chart.js
+        async function loadEnvironment() {
+            if(!currentLat) return;
+            const res = await fetch('/api/environment', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({lat: currentLat, lon: currentLon})
+            });
+            const data = await res.json();
+            
+            document.getElementById('current-weather').innerHTML = `
+                <p style="font-size:2rem; color:#00ff88;">${data.current.temperature_2m}°C</p>
+                <p>💧 Humidity: ${data.current.relative_humidity_2m}%</p>
+                <p>💨 Wind Speed: ${data.current.wind_speed_10m} km/h</p>
+                <p>🌧️ Rain: ${data.current.precipitation} mm</p>
+            `;
+
+            // Render Chart
+            const ctx = document.getElementById('weatherChart').getContext('2d');
+            if(weatherChartObj) weatherChartObj.destroy();
+            weatherChartObj = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.hourly.time.slice(0, 12).map(t => t.split('T')[1]),
+                    datasets: [{
+                        label: 'Temperature °C (Next 12 Hrs)',
+                        data: data.hourly.temperature_2m.slice(0, 12),
+                        borderColor: '#00ff88', backgroundColor: 'rgba(0, 255, 136, 0.2)',
+                        fill: true, tension: 0.4
+                    }]
+                },
+                options: { color: '#fff', scales: { x: { ticks: { color: '#fff' } }, y: { ticks: { color: '#fff' } } } }
+            });
+        }
+
+        // 4. Camera & Image Handling
+        const video = document.getElementById('video-feed');
+        const canvas = document.getElementById('canvas');
+
+        function startCamera() {
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(stream => {
+                video.style.display = 'block';
+                video.srcObject = stream;
+                document.getElementById('capture-btn').style.display = 'block';
+            }).catch(err => alert("Camera error: " + err));
+        }
+
+        function captureImage() {
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            base64Image = canvas.toDataURL('image/jpeg');
+            video.style.display = 'none'; document.getElementById('capture-btn').style.display = 'none';
+            
+            // Stop camera stream
+            video.srcObject.getTracks().forEach(track => track.stop());
+            analyzeData('disease');
+        }
+
+        function uploadImage(event) {
+            const file = event.target.files[0];
+            const reader = new FileReader();
+            reader.onloadend = () => { base64Image = reader.result; analyzeData('disease'); }
+            if(file) reader.readAsDataURL(file);
+        }
+
+        // 5. Main Master AI Fetch Function
+        async function analyzeData(module, marketType = '') {
+            showLoader();
+            let payload = { module: module, loc: `Lat: ${currentLat}, Lon: ${currentLon}` };
+
+            if(module === 'disease') payload.image = base64Image;
+            if(module === 'soil') payload.details = document.getElementById('soil-details').value;
+            if(module === 'crop') payload.month = new Date().toLocaleString('default', { month: 'long' });
+            if(module === 'market') {
+                payload.type = marketType;
+                payload.market_name = marketType === 'veg' ? document.getElementById('veg-market').value : document.getElementById('crop-market').value;
+            }
+
+            try {
+                const res = await fetch('/api/ai_analyze', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                // 1. AI-ல் இருந்து எரர் வந்தால் அதைக் கண்டுபிடிக்க
+                if(data.error) {
+                    hideLoader();
+                    alert("உண்மையான எரர் (Real Error): \n" + data.error);
+                    return;
+                }
+
+                // ... (பழைய கோடில் உள்ள data.error செக் செய்யும் பகுதிக்குப் பிறகு) ...
+
+                // 2. AI கொடுக்கும் பதிலில் இருந்து JSON-ஐ மட்டும் பாதுகாப்பாகப் பிரித்தெடுத்தல்
+                let rawText = data.result;
+                let jsonStart = rawText.indexOf('{');
+                let jsonEnd = rawText.lastIndexOf('}');
+                let cleanResult = rawText.substring(jsonStart, jsonEnd + 1);
+                
+                const ai = JSON.parse(cleanResult);
+                
+                hideLoader();
+                renderResults(module, ai, marketType);
+                
+                /*// 2. AI கொடுக்கும் JSON-ஐ பாதுகாப்பாக மாற்ற (Safe Parse)
+                let cleanResult = data.result.replace(/```json/g, '').replace(/```/g, '').trim();
+                const ai = JSON.parse(cleanResult);*/
+                
+                hideLoader();
+                renderResults(module, ai, marketType);
+                
+            } catch(e) {
+                hideLoader(); 
+                alert("JSON Parse Error: AI கொடுத்த பதிலில் சில சிக்கல்கள் உள்ளன. மீண்டும் ஒருமுறை பட்டனை அழுத்தவும்."); 
+                console.error("Exact Error:", e);
+            }
+        }
+
+        /*// 5. Main Master AI Fetch Function
+        async function analyzeData(module, marketType = '') {
+            showLoader();
+            let payload = { module: module, loc: `Lat: ${currentLat}, Lon: ${currentLon}` };
+
+            if(module === 'disease') payload.image = base64Image;
+            if(module === 'soil') payload.details = document.getElementById('soil-details').value;
+            if(module === 'crop') payload.month = new Date().toLocaleString('default', { month: 'long' });
+            if(module === 'market') {
+                payload.type = marketType;
+                payload.market_name = marketType === 'veg' ? document.getElementById('veg-market').value : document.getElementById('crop-market').value;
+            }
+
+            try {
+                const res = await fetch('/api/ai_analyze', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                const ai = JSON.parse(data.result);
+                hideLoader();
+                renderResults(module, ai, marketType);
+            } catch(e) {
+                hideLoader(); alert("Error connecting to AI Server. Retrying..."); console.error(e);
+            }
+        }
+
+        // 6. UI Render Engine
+        function renderResults(module, ai, marketType) {
+            if(module === 'disease') {
+                document.getElementById('disease-report').innerHTML = `<h3>பயிர்: ${ai.plant_name}</h3><p><strong>நோய்:</strong> ${ai.disease}</p><p>${ai.report}</p>`;
+                
+                let ytLinks = ai.youtube_links.map(l => `<a href="${l}" target="_blank">▶️ Watch Video</a>`).join('<br>');
+                document.getElementById('disease-solutions').innerHTML = `
+                    <h3>செயற்கை உரம்:</h3><p>${ai.artificial_fert}</p>
+                    <h3>இயற்கை உரம்:</h3><p>${ai.natural_fert}</p>
+                    <h3>தயாரிக்கும் முறை:</h3><p>${ai.making_guide}</p>
+                    <h3>Links:</h3>${ytLinks}
+                `;
+            }
+            if(module === 'soil') {
+                document.getElementById('soil-report').innerHTML = `
+                    <h3>பரிந்துரைக்கப்படும் பயிர்: ${ai.suggested_crop}</h3><p>${ai.profit_reason}</p>
+                    <h3>செயற்கை:</h3><p>${ai.artificial_fert}</p>
+                    <h3>இயற்கை:</h3><p>${ai.natural_fert}</p>
+                    <h3 style="color:#ff4444;">தவிர்க்க:</h3><p>${ai.avoid}</p>
+                `;
+            }
+            if(module === 'crop') {
+                let html = '';
+                ai.recommendations.forEach(r => {
+                    html += `<div style="background:rgba(255,255,255,0.1); padding:15px; margin-top:10px; border-radius:10px;">
+                        <h3 style="margin-top:0;">${r.crop}</h3><p><strong>காரணம்:</strong> ${r.reason}</p><p style="color:#00ff88;"><strong>லாபம்:</strong> ${r.expected_profit}</p>
+                    </div>`;
+                });
+                document.getElementById('crop-report').innerHTML = html;
+            }
+            if(module === 'market') {
+                let html = '';
+                ai.items.forEach(i => {
+                    html += `<p><strong>${i.name}:</strong> தற்போதைய விலை: ${i.current_price} | கணிப்பு: <span style="color:#00ff88;">${i.predicted_price}</span> <br><small>${i.trend_reason}</small></p><hr style="border:0.5px solid rgba(255,255,255,0.1); margin:10px 0;">`;
+                });
+                if(marketType === 'veg') document.getElementById('veg-report').innerHTML = html;
+                else document.getElementById('market-report').innerHTML = html;
+            }
+        }*/
+
+        function showLoader() { document.getElementById('loader').style.display = 'flex'; }
+        function hideLoader() { document.getElementById('loader').style.display = 'none'; }
+    </script>
+</body>
+</html>
